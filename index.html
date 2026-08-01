@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Latency Cal">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>FireCapture Latency Calibration</title>
+  <style>
+    :root {
+      --bg: #000;
+      --fg: #fff;
+      --panel: rgba(18,18,18,.96);
+      --muted: #aaa;
+      --border: rgba(255,255,255,.18);
+      --accent: #fff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Arial, sans-serif;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    button, select, input {
+      font: inherit;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      background: #000;
+    }
+
+    #testStage {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #000;
+    }
+
+    #flash {
+      width: min(68vw, 68vh);
+      aspect-ratio: 1 / 1;
+      background: #000;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 2vmin;
+      transition: none;
+    }
+
+    #flash.on {
+      background: #fff;
+      border-color: #fff;
+    }
+
+    #clock {
+      position: absolute;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: clamp(26px, 6vw, 72px);
+      font-weight: 700;
+      letter-spacing: .03em;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      text-shadow: 0 2px 8px rgba(0,0,0,.8);
+      pointer-events: none;
+    }
+
+    #pulseLabel {
+      position: absolute;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: clamp(20px, 4vw, 48px);
+      font-weight: 700;
+      letter-spacing: .08em;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #menu {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+      background: rgba(0,0,0,.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 5;
+    }
+
+    #panel {
+      width: min(94vw, 760px);
+      max-height: 92vh;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: var(--panel);
+      padding: 20px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 4vw, 36px);
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 14px;
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: #252525;
+      color: #fff;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      color: #fff;
+    }
+
+    .check-row input {
+      width: 22px;
+      height: 22px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      min-height: 52px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #252525;
+      color: #fff;
+      padding: 10px 14px;
+    }
+
+    button.primary {
+      background: #fff;
+      color: #000;
+      font-weight: 700;
+    }
+
+    button:active {
+      transform: scale(.99);
+    }
+
+    #status {
+      margin-top: 14px;
+      min-height: 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    #hiddenHint {
+      position: absolute;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      font-size: 11px;
+      color: rgba(255,255,255,.28);
+      pointer-events: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 640px) {
+      .grid, .actions {
+        grid-template-columns: 1fr;
+      }
+      #panel {
+        border-radius: 18px;
+      }
+      #flash {
+        width: min(76vw, 56vh);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <section id="testStage" aria-label="Pantalla de calibració">
+      <div id="flash" aria-hidden="true"></div>
+      <div id="clock">00:00:00.000</div>
+      <div id="pulseLabel">POLS 000</div>
+      <div id="hiddenHint">Toca amb 3 dits per obrir el menú</div>
+    </section>
+
+    <section id="menu">
+      <div id="panel">
+        <h1>FireCapture Latency Calibration</h1>
+        <p class="subtitle">
+          Generador de polsos lluminosos per calibrar la latència entre l'iPad,
+          la càmera ASI, FireCapture i OBS.
+        </p>
+
+        <div class="grid">
+          <label>
+            Durada del pols
+            <select id="pulseDuration">
+              <option value="20">20 ms</option>
+              <option value="50">50 ms</option>
+              <option value="100" selected>100 ms</option>
+              <option value="200">200 ms</option>
+              <option value="500">500 ms</option>
+            </select>
+          </label>
+
+          <label>
+            Interval
+            <select id="intervalMode">
+              <option value="random" selected>Aleatori 1–3 s</option>
+              <option value="1000">Cada 1 s</option>
+              <option value="2000">Cada 2 s</option>
+              <option value="3000">Cada 3 s</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+
+          <label>
+            Grandària del quadrat
+            <select id="squareSize">
+              <option value="30">30 %</option>
+              <option value="50">50 %</option>
+              <option value="70" selected>70 %</option>
+              <option value="100">Pantalla completa</option>
+            </select>
+          </label>
+
+          <label>
+            Nombre de polsos
+            <input id="pulseLimit" type="number" min="1" max="999" value="50">
+          </label>
+
+          <label class="check-row">
+            <input id="showClock" type="checkbox" checked>
+            Mostrar rellotge local
+          </label>
+
+          <label class="check-row">
+            <input id="showPulse" type="checkbox" checked>
+            Mostrar número de pols
+          </label>
+
+          <label class="check-row">
+            <input id="codedPulse" type="checkbox">
+            Pols codificat curt–llarg
+          </label>
+
+          <label class="check-row">
+            <input id="invertPattern" type="checkbox">
+            Invertir blanc/negre
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="startBtn" class="primary" type="button">INICIAR PROVA</button>
+          <button id="manualBtn" type="button">POLS MANUAL</button>
+          <button id="exportBtn" type="button">EXPORTAR CSV</button>
+          <button id="resetBtn" type="button">REINICIAR</button>
+        </div>
+
+        <div id="status">Preparat.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const flash = document.getElementById("flash");
+      const clock = document.getElementById("clock");
+      const pulseLabel = document.getElementById("pulseLabel");
+      const menu = document.getElementById("menu");
+      const status = document.getElementById("status");
+
+      const pulseDuration = document.getElementById("pulseDuration");
+      const intervalMode = document.getElementById("intervalMode");
+      const squareSize = document.getElementById("squareSize");
+      const pulseLimit = document.getElementById("pulseLimit");
+      const showClock = document.getElementById("showClock");
+      const showPulse = document.getElementById("showPulse");
+      const codedPulse = document.getElementById("codedPulse");
+      const invertPattern = document.getElementById("invertPattern");
+
+      const startBtn = document.getElementById("startBtn");
+      const manualBtn = document.getElementById("manualBtn");
+      const exportBtn = document.getElementById("exportBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      let running = false;
+      let pulseCount = 0;
+      let scheduleTimer = null;
+      let pulseTimers = [];
+      let log = [];
+      let touchPoints = 0;
+
+      function pad(value, length = 2) {
+        return String(value).padStart(length, "0");
+      }
+
+      function localTimestamp(date = new Date()) {
+        return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ` +
+               `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(),3)}`;
+      }
+
+      function updateClock() {
+        const d = new Date();
+        clock.textContent =
+          `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(),3)}`;
+        requestAnimationFrame(updateClock);
+      }
+
+      function clearPulseTimers() {
+        pulseTimers.forEach(clearTimeout);
+        pulseTimers = [];
+      }
+
+      function setLight(active) {
+        const white = invertPattern.checked ? !active : active;
+        flash.classList.toggle("on", white);
+
+        if (squareSize.value === "100") {
+          flash.style.width = "100%";
+          flash.style.height = "100%";
+          flash.style.aspectRatio = "auto";
+          flash.style.borderRadius = "0";
+          flash.style.border = "0";
+        } else {
+          flash.style.width = `${squareSize.value}vmin`;
+          flash.style.height = "";
+          flash.style.aspectRatio = "1 / 1";
+          flash.style.borderRadius = "2vmin";
+          flash.style.border = "1px solid rgba(255,255,255,.08)";
+        }
+      }
+
+      function applyDisplayOptions() {
+        clock.classList.toggle("hidden", !showClock.checked);
+        pulseLabel.classList.toggle("hidden", !showPulse.checked);
+        setLight(false);
+      }
+
+      function nextDelay() {
+        if (intervalMode.value === "random") {
+          return 1000 + Math.random() * 2000;
+        }
+        return Number(intervalMode.value);
+      }
+
+      function logEvent(type, pulse, detail = "") {
+        const now = new Date();
+        log.push({
+          pulse,
+          type,
+          detail,
+          local_time: localTimestamp(now),
+          epoch_ms: now.getTime(),
+          performance_ms: performance.now().toFixed(3)
+        });
+      }
+
+      function stopTest(reason = "Prova aturada.") {
+        running = false;
+        clearTimeout(scheduleTimer);
+        clearPulseTimers();
+        setLight(false);
+        startBtn.textContent = "INICIAR PROVA";
+        status.textContent = reason;
+      }
+
+      function triggerPulse() {
+        const maxPulses = Math.max(1, Number(pulseLimit.value) || 1);
+        if (pulseCount >= maxPulses) {
+          stopTest(`Prova finalitzada: ${pulseCount} polsos.`);
+          menu.classList.remove("hidden");
+          return;
+        }
+
+        clearPulseTimers();
+        pulseCount += 1;
+        pulseLabel.textContent = `POLS ${pad(pulseCount,3)}`;
+
+        const base = Number(pulseDuration.value);
+        logEvent("pulse_start", pulseCount, codedPulse.checked ? "coded" : "single");
+
+        if (!codedPulse.checked) {
+          setLight(true);
+          pulseTimers.push(setTimeout(() => {
+            setLight(false);
+            logEvent("pulse_end", pulseCount, "single");
+          }, base));
+        } else {
+          // Codi curt–llarg: curt, pausa, llarg.
+          setLight(true);
+          pulseTimers.push(setTimeout(() => {
+            setLight(false);
+            logEvent("coded_short_end", pulseCount);
+          }, base));
+
+          pulseTimers.push(setTimeout(() => {
+            setLight(true);
+            logEvent("coded_long_start", pulseCount);
+          }, base * 2));
+
+          pulseTimers.push(setTimeout(() => {
+            setLight(false);
+            logEvent("pulse_end", pulseCount, "coded");
+          }, base * 5));
+        }
+      }
+
+      function scheduleNext() {
+        clearTimeout(scheduleTimer);
+        if (!running || intervalMode.value === "manual") return;
+
+        scheduleTimer = setTimeout(() => {
+          triggerPulse();
+          if (running) scheduleNext();
+        }, nextDelay());
+      }
+
+      async function enterFullscreen() {
+        try {
+          if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (_) {}
+      }
+
+      function startTest() {
+        if (running) {
+          stopTest();
+          menu.classList.remove("hidden");
+          return;
+        }
+
+        running = true;
+        startBtn.textContent = "ATURAR";
+        applyDisplayOptions();
+        menu.classList.add("hidden");
+        enterFullscreen();
+
+        if (intervalMode.value !== "manual") {
+          scheduleNext();
+        }
+      }
+
+      function exportCSV() {
+        if (!log.length) {
+          status.textContent = "Encara no hi ha dades per exportar.";
+          return;
+        }
+
+        const rows = [
+          ["pulse","type","detail","local_time","epoch_ms","performance_ms"],
+          ...log.map(x => [
+            x.pulse, x.type, x.detail, x.local_time, x.epoch_ms, x.performance_ms
+          ])
+        ];
+
+        const csv = rows
+          .map(row => row.map(v => `"${String(v).replaceAll('"','""')}"`).join(";"))
+          .join("\n");
+
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `latency_calibration_${Date.now()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        status.textContent = "CSV exportat.";
+      }
+
+      function resetAll() {
+        stopTest("Reiniciat.");
+        pulseCount = 0;
+        pulseLabel.textContent = "POLS 000";
+        log = [];
+        applyDisplayOptions();
+      }
+
+      startBtn.addEventListener("click", startTest);
+      manualBtn.addEventListener("click", () => {
+        if (!running) {
+          running = true;
+          applyDisplayOptions();
+          menu.classList.add("hidden");
+          enterFullscreen();
+        }
+        triggerPulse();
+      });
+
+      exportBtn.addEventListener("click", exportCSV);
+      resetBtn.addEventListener("click", resetAll);
+
+      [squareSize, showClock, showPulse, invertPattern].forEach(el => {
+        el.addEventListener("change", applyDisplayOptions);
+      });
+
+      document.addEventListener("touchstart", event => {
+        touchPoints = event.touches.length;
+        if (touchPoints >= 3) {
+          event.preventDefault();
+          menu.classList.toggle("hidden");
+          if (!menu.classList.contains("hidden")) {
+            status.textContent = running ? "Prova en curs." : "Preparat.";
+          }
+        }
+      }, { passive: false });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && running) {
+          stopTest("Prova aturada perquè l'aplicació ha passat a segon pla.");
+        }
+      });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+        });
+      }
+
+      updateClock();
+      applyDisplayOptions();
+    })();
+  </script>
+</body>
+</html>

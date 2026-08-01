@@ -1,0 +1,10 @@
+{
+  "name": "FireCapture Latency Calibration",
+  "short_name": "Latency Cal",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "landscape",
+  "description": "Generador de polsos lluminosos per calibrar la latència de càmeres, FireCapture i OBS."
+}
